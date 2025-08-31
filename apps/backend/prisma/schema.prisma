@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  name      String?
+  role      Role     @default(USER) 
+  createdAt DateTime @default(now())
+  isActive  Boolean  @default(true)  
+
+  orders    Order[]
+}
+
+enum Role {
+  USER
+  STAFF
+  ADMIN
+}
+
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  products  Product[]
+}
+model Product {
+  id          Int              @id @default(autoincrement())
+  name        String
+  description String?
+  image       String?
+  categoryId  Int
+  category    Category         @relation(fields: [categoryId], references: [id])
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  variants    ProductVariant[]
+  bestSeller  BestSeller?      @relation("ProductBestSeller")
+}
+
+model ProductVariant {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id])
+
+  size      String?   // ví dụ: M, L, XL
+  color     String?   // ví dụ: Đen, Trắng
+  price     Float
+  quantity  Int
+  image     String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  orderItems OrderItem[]
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model Order {
+  id           Int         @id @default(autoincrement())
+  userId       Int
+  user         User        @relation(fields: [userId], references: [id]) 
+  status       OrderStatus @default(PENDING)
+  totalPrice   Float
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  customerName String
+  phone        String
+  address      String
+  note         String?
+
+  orderItems   OrderItem[]
+
+  voucherId    Int?
+  voucher      Voucher?    @relation("OrderVoucher", fields: [voucherId], references: [id])
+}
+
+model OrderItem {
+  id          Int             @id @default(autoincrement())
+  orderId     Int
+  order       Order           @relation(fields: [orderId], references: [id])
+
+  // 🔹 đổi từ productId -> variantId
+  variantId   Int
+  variant     ProductVariant  @relation(fields: [variantId], references: [id])
+
+  quantity    Int
+  price       Float
+}
+
+model BestSeller {
+  id        Int      @id @default(autoincrement())
+  productId Int      @unique
+  product   Product  @relation("ProductBestSeller", fields: [productId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Voucher {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique
+  discount  Int
+  quantity  Int
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders    Order[]  @relation("OrderVoucher")
+}
